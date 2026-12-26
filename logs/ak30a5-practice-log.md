@@ -114,7 +114,22 @@ ActivityManager: Activity start request from 10055 stopped
 - 日志只出现 `START u0 ... from uid 10055`，不再出现 `Activity start request from 10055 stopped`；
 - 证据截图：`shots/65-ak30a5-home-redirect.png`（以及此前的 `shots/54-ak30a5-after-reboot.png`、`shots/55-ak30a5-home-ok.png` 等）。
 
-限制：这是「延迟接管」而非即时 Home 键重映射；按 Home 后会先短暂显示 CyberUI（约 5.5 秒），然后自动弹回端口桌面。
+限制：按 Home 键后会先显示 CyberUI（约 5.5 秒），然后自动弹回端口桌面（系统 5 秒应用切换保护所致）。
+
+### 6.1 开机/待机唤醒仍停原桌面数秒的最终修复
+
+后续排查：多次查看 `uptime` 连续（未真正冷重启），且 `mWakefulness=Awake`，确认用户所谓“关机/开机”是 TCL 遥控器待机/亮屏，Android 未重启；TCL 既不走开机 `probeAtBoot()`，也不一定发送 `ACTION_SCREEN_ON`，因此 `fastHomeRedirectUntil` 窗口未生效，CyberUI 仍走 5.5 秒长延迟。
+
+最终改为不依赖任何开机/亮屏触发条件：**每次检测到 CyberUI 原桌面都先按 150ms 短延迟尝试返回端口桌面；若这次尝试被 AOSP 5 秒应用切换保护拦截，`stockHomeRetry` 在 5.5 秒后自动重试一次兜底。**
+
+- 固件开机、待机亮屏或自行拉起 CyberUI（无 Home 键的应用切换保护）：约 150ms 内直接回端口桌面；
+- 用户按 Home 键：前 3 次短延迟尝试被系统拦截（日志 `Activity start request from 10055 stopped`，不显示、无副作用），5.5 秒后 `stockHomeRetry` 成功返回端口桌面，体验与之前一致；
+- 删除了 `fastHomeRedirectUntil`、`ACTION_SCREEN_ON` 临时窗口及其注销逻辑。
+
+验证（APK 636873B，2026-12-26 20:12）：
+
+- 模拟固件直接拉起原桌面：`am start -n com.tcl.cyberui/com.tcl.cyberui.MainActivity` → 日志 20:12:40.601 启动 CyberUI，20:12:40.903 端口桌面 `START ... from uid 10055`（约 300ms 成功），1.2 秒后焦点已在端口桌面；
+- 按 Home 键复测：约 1 秒时前台仍为 CyberUI，约 6 秒时前台已回到端口 `MainActivity`，行为正常。
 
 ## 7. 其他已做设置
 

@@ -94,9 +94,6 @@ public class HomeKeyService extends AccessibilityService {
     private boolean powerOnAlways;
     /** power_on_home: re-arms after the screen turns on; null unless the key is on. */
     private BroadcastReceiver screenOnReceiver;
-    /** TCL ak30a5 port: screen on wakes the firmware home as well; fast-redirect it for a short window. */
-    private BroadcastReceiver screenOnFastRedirect;
-    private long fastHomeRedirectUntil;
     /** Stops key filtering while a game controller is connected or after a volume change; null unless gamepad_passthrough or volume_pauses_filter, and key_filter, or before the unlock. */
     private GamepadPassthrough gamepads;
     /** Screen-off receiver while guard_off_in_standby is set; null otherwise. */
@@ -159,13 +156,6 @@ public class HomeKeyService extends AccessibilityService {
         RemoteKeys.frontPackage = "";
         RemoteKeys.release(this);
         stopWaitingForUnlock();
-        if (screenOnFastRedirect != null) {
-            try {
-                unregisterReceiver(screenOnFastRedirect);
-            } catch (RuntimeException ignored) {
-            }
-            screenOnFastRedirect = null;
-        }
         if (screenOnReceiver != null) unregisterReceiver(screenOnReceiver);
         if (standbyExit != null) {
             try {
@@ -273,7 +263,6 @@ public class HomeKeyService extends AccessibilityService {
             setServiceInfo(info);
         }
         if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty()) probeAtBoot();
-        armFastRedirectOnScreenOn();
         armStandbyExit();
         holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
         holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
@@ -406,16 +395,17 @@ public class HomeKeyService extends AccessibilityService {
             } else {
                 // Not at once: the Assistant can bring the stock home up a few ms before the app it was asked to
                 // open (YouTube), and Home started then would cover that app. Another app's screen in between
-                // cancels it. TCL ak30a5: boot and screen-on revivals use the short delay; Home-key switches wait
-                // past the system's 5 s app-switch block. If the short attempt is blocked, retry after that block.
-                boolean fast = now < fastHomeRedirectUntil;
-                handler.postDelayed(stockHomeBack, fast ? FAST_STOCK_HOME_DELAY_MS : STOCK_HOME_DELAY_MS);
-                if (fast) handler.postDelayed(stockHomeRetry, STOCK_HOME_DELAY_MS);
+                // cancels it. TCL ak30a5: always try the short delay first (boot, screen-on and firmware revivals
+                // have no app-switch block); for a Home-key switch the 5 s block rejects the short attempts, and
+                // stockHomeRetry retries once after the block.
+                handler.postDelayed(stockHomeBack, FAST_STOCK_HOME_DELAY_MS);
+                handler.postDelayed(stockHomeRetry, STOCK_HOME_DELAY_MS);
             }
         } else if (opensStockHome(window, cls.toString(), stockHomePackage)
                 && (ASSISTANT_PACKAGE.equals(window) || isActivity(pkg, cls))) {
             stockDeepLinkUntil = now + DEEP_LINK_WINDOW_MS;
             handler.removeCallbacks(stockHomeBack);
+            handler.removeCallbacks(stockHomeRetry);
             otherWindowSinceRedirect = true;
         } else if (!isOwnHome(pkg, cls) && !isStockHomePanel(pkg, cls)) {
             // Any other window (an app, a panel, the quick panel): the person moved on, so no second look.
@@ -435,13 +425,12 @@ public class HomeKeyService extends AccessibilityService {
      * ActivityManagerService.checkAppSwitchAllowedLocked() rejects an app's Activity start for
      * APP_SWITCH_DELAY_TIME (5 s) after the home switch begins (logged as "Activity start request
      * from 10055 stopped"). Wait past that window so the redirect from uid 10055 can go through. */
-    static final long STOCK_HOME_DELAY_MS = 5500L;
-    /** TCL ak30a5 port: cold boot and screen-on wake revive the stock home before any Home-key switch, so no
-     *  5 s app-switch window is active; redirect those quickly. Home-key switches still wait 5.5 s. */
+    /** TCL ak30a5 port: try the ordinary short redirect first; app-switch revivals (boot, screen-on, firmware)
+     *  go through at once, while a Home-key switch hits AOSP's 5 s app-switch block. */
     static final long FAST_STOCK_HOME_DELAY_MS = 150L;
-    static final long BOOT_REDIRECT_WINDOW_MS = 30_000L;
-    static final long SCREEN_ON_REDIRECT_WINDOW_MS = 20_000L;
-    /** The flash-fallback after a fast attempt in case the system did have an app-switch window active. */
+    /** The retry after a blocked fast attempt; past AOSP's APP_SWITCH_DELAY_TIME (5 s) the start is allowed. */
+    static final long STOCK_HOME_DELAY_MS = 5500L;
+    /** Retries once after STOCK_HOME_DELAY_MS if a fast attempt was blocked and Home is still not in front. */
     private final Runnable stockHomeRetry = this::retryStockHomeIfStillNeeded;
     /** The Google TV Assistant (voice search), which hands its results to the stock launcher. */
     static final String ASSISTANT_PACKAGE = "com.google.android.katniss";
@@ -611,28 +600,11 @@ public class HomeKeyService extends AccessibilityService {
         SharedPreferences prefs = getSharedPreferences("boot", MODE_PRIVATE);
         if (!firstBindAfterBoot(boot, prefs.getInt("probe_boot", -1), SystemClock.elapsedRealtime())) return;
         prefs.edit().putInt("probe_boot", boot).apply();
-        fastHomeRedirectUntil = Math.max(fastHomeRedirectUntil,
-                SystemClock.elapsedRealtime() + BOOT_REDIRECT_WINDOW_MS);
         try {
             startActivity(new Intent(this, ProbeActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
         } catch (ActivityNotFoundException | SecurityException ignored) {
-            fastHomeRedirectUntil = 0;
         }
-    }
-
-    /** TCL ak30a5 port: firmware revives its home a few seconds after the screen wakes from standby. */
-    private void armFastRedirectOnScreenOn() {
-        if (screenOnFastRedirect != null || stockHome.isEmpty()) return;
-        screenOnFastRedirect = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                if (!Intent.ACTION_SCREEN_ON.equals(intent.getAction())) return;
-                fastHomeRedirectUntil = Math.max(fastHomeRedirectUntil,
-                        SystemClock.elapsedRealtime() + SCREEN_ON_REDIRECT_WINDOW_MS);
-            }
-        };
-        registerReceiver(screenOnFastRedirect, new IntentFilter(Intent.ACTION_SCREEN_ON));
     }
 
     private void retryStockHomeIfStillNeeded() {
