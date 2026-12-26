@@ -1,0 +1,35 @@
+# TCL ak30a5 — Android 9 (SDK 28), 1920x1080, 用户 192.168.1.15 实测
+# Apply: 逐条 `pm disable-user --user 0 <pkg>`（不卸载；禁用前备份见 backup/ak30a5-2026-12-26/）
+# Undo:  同清单逐条 `pm enable <pkg>`（见 debloat/restore-debloat.ps1）
+# 保留（用户选择）：浏览器、投屏、应用商店
+# 保留（系统必需）：com.tcl.cyberui（原桌面，不卸载）、com.tcl.guard（电视卫士）、
+#   com.tcl.settings、com.tcl.sourcemananger、com.tcl.packageinstaller.service.renew 等
+
+# --- 开机广告 / 推送 / 统计上传 ---
+com.tcl.bootadservice                    # 开机广告服务
+com.tcl.bi                               # 行为统计上报
+com.tcl.c2dm.client                      # TCL 推送通道
+com.tcl.tvhealthcheck                    # 诊断上传
+com.tcl.logkit                           # 日志采集上传
+
+# --- 语音助手 / 搜索 ---
+com.tcl.recognize.service                # 语音识别服务
+com.iflytek.xiri2.hal                    # 讯飞 HAL
+com.tcl.walleve                          # 小T AI / 语音框架
+com.tcl.walleve.aidaemon                 # 小T AI 守护进程
+com.tcl.wholenetsearch                   # 全网搜索
+
+# --- 厂商预装内容 ---
+com.tcl.ffkaraoke                        # 卡拉OK
+com.tcl.ffeducation                      # 教育预装
+com.tcl.tclmusic                         # TCL 音乐
+com.tcl.gamecenter                       # 游戏中心
+com.tcl.playskill                        # 玩机技能
+com.tcl.appreciate.art                   # 艺术屏保/内容
+com.tcl.common.weather                   # 预装天气
+com.tcl.ttvs                             # TCL 视频服务
+
+# --- 协议页 / 系统更新 ---
+com.tcl.useragreement                    # 用户协议页
+com.tcl.versionUpdateApp                 # TCL 更新提示
+com.snm.upgrade                          # 升级服务
