@@ -1,0 +1,38 @@
+# FFALCON (雷鸟) r34a0 — Android 5.1.1 (SDK 22), Amlogic, 1 GB — 用户 192.168.1.14 实测
+# Apply: 本固件 pm disable-user 被 SecurityException 拒绝（uid 2000 -> uid 1000），
+#        所以逐条用 `pm hide <pkg>`（每条一次 shell 调用，不卸载）。
+# Undo:  同清单逐条 `pm unhide <pkg>`，见 work\r34a0-restore.ps1。
+# 参考: examples\ffalcon-r34a0-cn\debloat.txt（同型号已测试清单），并按本机实际安装包与用户选择调整。
+# 保留（用户选择）：应用商店 com.tcl.appmarket2、投屏 com.sf.icasttv、浏览器 com.tcl.browser
+# 保留（系统必需）：com.tcl.cyberui（唯一桌面）、com.tcl.tv、com.tcl.sourcemananger、com.tcl.settings、
+#   sogou 输入法、droidlogic 平台服务、蓝牙遥控、本地媒体播放器、com.tcl.packageinstaller.service.renew、
+#   com.tcl.usercenter、com.tcl.initsetup、com.tcl.m、com.tcl.common.terminalmanagerplus、com.tcl.tliveplay、
+#   以及第三方应用 com.mygithub0.tvbox0.osdX
+
+# --- 开机广告 / 推送 / 统计回传 ---
+com.tcl.bootadservice                    # 开机全屏广告
+com.tcl.c2dm.client                      # TCL 推送通道（弹窗广告）
+com.android.tcl.messagebox               # 图文消息弹窗接收器
+com.tcl.bi                               # 行为统计上报
+com.tcl.usagestats                       # 使用统计
+com.tcl.tvhealthcheck                    # 诊断上传
+com.tcl.xian.StartandroidService         # 后台上报服务
+
+# --- 厂商内容 / 预装应用 ---
+com.tcl.vod                              # TCL 视频点播
+com.tcl.waterfall.resource               # 瀑布流内容源（首页推荐位）
+com.tcl.ffeducation                      # 教育预装
+com.tcl.wholenetsearch                   # 全网搜索
+com.tcl.common.weather                   # 预装天气
+com.tcl.tvweishi                         # 电视卫士（清理弹窗；用户未选择保留）
+
+# --- 语音助手（用户选择禁用）---
+com.iflytek.xiri                         # 讯飞语音
+com.iflytek.xiri.recorder.svc            # 讯飞录音服务
+com.iflytek.xiri2.hal                    # 讯飞 HAL
+com.iflytek.xiri2.system                 # 讯飞系统服务
+com.tcl.walleve                          # 小T AI / 语音框架
+
+# --- 系统更新（用户选择禁用）---
+com.tcl.versionUpdateApp                 # TCL 更新提示
+com.snm.upgrade                          # 升级服务
