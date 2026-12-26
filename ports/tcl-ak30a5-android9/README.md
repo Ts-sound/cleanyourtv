@@ -27,9 +27,12 @@ This is not an upstream-supported release.
   - `openHome()` starts `MainActivity` explicitly without `CATEGORY_HOME`.
   - `STOCK_HOME_DELAY_MS = 5500L` waits past the 5 s app-switch block for
     Home-key switches.
-  - `BOOT_STOCK_HOME_DELAY_MS = 150L` is used for the first stock-home window
-    after the first bind at boot (`probeAtBoot()` marks a 15 s window), so boot
-    returns to the port launcher quickly instead of waiting 5.5 s.
+  - `FAST_STOCK_HOME_DELAY_MS = 150L` is used for stock-home revivals during
+    the boot window (`probeAtBoot()`, 30 s) and screen-on wake window
+    (`ACTION_SCREEN_ON`, 20 s); the fast flag is not consumed after one event,
+    because TCL relaunches CyberUI more than once at boot/wake. If a fast
+    attempt is blocked by the 5 s app-switch guard, `stockHomeRetry` retries
+    once after 5.5 s as a fallback.
 - `res/values/config.xml`:
   - `stock_home_redirect = com.tcl.cyberui`
   - `hidden_apps` includes `com.tcl.cyberui`
