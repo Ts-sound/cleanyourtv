@@ -393,8 +393,14 @@ public class HomeKeyService extends AccessibilityService {
             } else {
                 // Not at once: the Assistant can bring the stock home up a few ms before the app it was asked to
                 // open (YouTube), and Home started then would cover that app. Another app's screen in between
-                // cancels it.
-                handler.postDelayed(stockHomeBack, STOCK_HOME_DELAY_MS);
+                // cancels it. TCL ak30a5: the first bind after boot uses the short delay; Home-key switches wait
+                // past the system's 5 s app-switch block.
+                long delay = STOCK_HOME_DELAY_MS;
+                if (now < bootRedirectUntil) {
+                    bootRedirectUntil = 0;
+                    delay = BOOT_STOCK_HOME_DELAY_MS;
+                }
+                handler.postDelayed(stockHomeBack, delay);
             }
         } else if (opensStockHome(window, cls.toString(), stockHomePackage)
                 && (ASSISTANT_PACKAGE.equals(window) || isActivity(pkg, cls))) {
@@ -417,6 +423,12 @@ public class HomeKeyService extends AccessibilityService {
      * APP_SWITCH_DELAY_TIME (5 s) after the home switch begins (logged as "Activity start request
      * from 10055 stopped"). Wait past that window so the redirect from uid 10055 can go through. */
     static final long STOCK_HOME_DELAY_MS = 5500L;
+    /** TCL ak30a5 port: at boot the stock home comes up before any Home-key switch, so no 5 s app-switch
+     *  window is active; use the ordinary short delay to leave CyberUI for this launcher right away.
+     *  Set by probeAtBoot() for the first bind after boot, then consumed by the first stock home window. */
+    static final long BOOT_STOCK_HOME_DELAY_MS = 150L;
+    static final long BOOT_REDIRECT_WINDOW_MS = 15_000L;
+    private long bootRedirectUntil;
     /** The Google TV Assistant (voice search), which hands its results to the stock launcher. */
     static final String ASSISTANT_PACKAGE = "com.google.android.katniss";
     /** How long after the Assistant or a stock launcher deep link its home window still counts as opened on purpose. */
@@ -585,10 +597,12 @@ public class HomeKeyService extends AccessibilityService {
         SharedPreferences prefs = getSharedPreferences("boot", MODE_PRIVATE);
         if (!firstBindAfterBoot(boot, prefs.getInt("probe_boot", -1), SystemClock.elapsedRealtime())) return;
         prefs.edit().putInt("probe_boot", boot).apply();
+        bootRedirectUntil = SystemClock.elapsedRealtime() + BOOT_REDIRECT_WINDOW_MS;
         try {
             startActivity(new Intent(this, ProbeActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
         } catch (ActivityNotFoundException | SecurityException ignored) {
+            bootRedirectUntil = 0;
         }
     }
 

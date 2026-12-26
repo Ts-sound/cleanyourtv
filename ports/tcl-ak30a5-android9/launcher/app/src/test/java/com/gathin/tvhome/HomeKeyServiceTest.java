@@ -160,5 +160,7 @@ public class HomeKeyServiceTest {
     @Test public void theBurstIsShorterThanTheDeepLinkWindow() {
         assertTrue(HomeKeyService.DEEP_LINK_BURST_MS < HomeKeyService.DEEP_LINK_WINDOW_MS);
         assertTrue(HomeKeyService.STOCK_HOME_DELAY_MS >= 5000);
+        assertTrue(HomeKeyService.BOOT_STOCK_HOME_DELAY_MS < 500);
+        assertTrue(HomeKeyService.BOOT_STOCK_HOME_DELAY_MS < HomeKeyService.STOCK_HOME_DELAY_MS);
     }
 }

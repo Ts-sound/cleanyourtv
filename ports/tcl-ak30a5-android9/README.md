@@ -25,7 +25,11 @@ This is not an upstream-supported release.
   `MainActivity` (TCL signature gate), kept `LEANBACK_LAUNCHER`.
 - `HomeKeyService.java`:
   - `openHome()` starts `MainActivity` explicitly without `CATEGORY_HOME`.
-  - `STOCK_HOME_DELAY_MS = 5500L` waits past the 5 s app-switch block.
+  - `STOCK_HOME_DELAY_MS = 5500L` waits past the 5 s app-switch block for
+    Home-key switches.
+  - `BOOT_STOCK_HOME_DELAY_MS = 150L` is used for the first stock-home window
+    after the first bind at boot (`probeAtBoot()` marks a 15 s window), so boot
+    returns to the port launcher quickly instead of waiting 5.5 s.
 - `res/values/config.xml`:
   - `stock_home_redirect = com.tcl.cyberui`
   - `hidden_apps` includes `com.tcl.cyberui`

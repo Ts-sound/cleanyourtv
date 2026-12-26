@@ -46,7 +46,7 @@
   `INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES: disable install launcher app not signature by tcl`。
 - `HomeKeyService.java`：
   - `openHome()` 改为显式 `new Intent(this, MainActivity.class)` + `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED`，不携带 `CATEGORY_HOME`。
-  - `STOCK_HOME_DELAY_MS` 由 150ms 改为 **5500ms**（见第 6 节根因）。
+  - `STOCK_HOME_DELAY_MS` 由 150ms 改为 **5500ms**（Home 键路径，见第 6 节根因）；另设 `BOOT_STOCK_HOME_DELAY_MS = 150ms`，开机首次绑定后由 `probeAtBoot()` 标记的首次 CyberUI 窗口使用短延迟，避免开机也停顿 5.5 秒。
   - `HomeKeyServiceTest` 中对应断言由 `< 500` 改为 `>= 5000`。
 - `res/values/config.xml`：
   - `settings_fallback_components` 首位：`com.tcl.settings/com.tcl.settings.ui.MainActivity`。
@@ -101,7 +101,13 @@ ActivityManager: Activity start request from 10055 stopped
 - 该固件上无障碍 `onKeyEvent` 收不到 `KEYCODE_HOME`（用 config.json 设 `home_long_press_home: true` 测试，按 Home 仍会先进入 CyberUI），因此无法直接吞掉 Home 键。
 - 端口曾尝试通过反射调用隐藏接口 `IActivityManager.setAllowAppSwitches` 把自身 uid 加入白名单，但该方法实际在 `ActivityManagerInternal` 的 `LocalService`（系统进程内部）而非 `IActivityManager` binder 接口中，无法从应用调用。
 
-处理：将 `HomeKeyService.STOCK_HOME_DELAY_MS` 调整为 **5500ms**，等 5 秒窗口结束后再启动端口 `MainActivity`。验证结果：
+处理：将 `HomeKeyService.STOCK_HOME_DELAY_MS` 调整为 **5500ms**，等 5 秒窗口结束后再启动端口 `MainActivity`。随后发现同一个延迟也作用于开机重定向：开机时 CyberUI 已经在前台，`probeAtBoot()` 关闭 ProbeActivity 后触发的 stock home 窗口事件同样会等 5.5 秒，表现为开机先停在原桌面好几秒。现增加开机专用短延迟：
+
+- `probeAtBoot()` 在首次开机绑定时设置 `bootRedirectUntil = now + 15s`；
+- 该窗口内第一次收到 CyberUI 窗口事件使用 `BOOT_STOCK_HOME_DELAY_MS = 150ms` 并立即消费该标记（开机没有 Home 键触发的 5 秒应用切换窗口）；
+- 之后用户按 Home 触发的 CyberUI 窗口仍使用 `STOCK_HOME_DELAY_MS = 5500ms`。
+
+验证结果：
 
 - 按 Home 后约 5.5 秒自动回到端口桌面；
 - 日志只出现 `START u0 ... from uid 10055`，不再出现 `Activity start request from 10055 stopped`；
