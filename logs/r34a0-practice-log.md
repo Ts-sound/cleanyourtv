@@ -127,3 +127,13 @@
 - 覆盖重装 APK 后需重设无障碍服务（方法见第 10 节）。
 - 可继续定制：`config.xml` 中 dock 4 格应用与顺序、5/6 格布局、问候语、`themes/` 里的氛围光主题等尚未与用户确认。
 - 回退：运行 `debloat/restore-port.ps1`（卸载 `com.port.tvhome.r34a0` 并清无障碍条目），`debloat/restore-debloat.ps1`（`pm unhide` 20 个包），电视即恢复原样。
+
+## 13. 二次排查：开机仍出现“智能桌面启动中”广告（2026-12-26 晚间）
+
+- 用户反馈：重启后开机仍有广告，画面提示“智能桌面启动中”。
+- 在 `/system/bin/bootplayer` 提取到与用户描述完全一致的中文文案：“智能桌面启动中...”“广告剩余”“秒后可跳过广告”“返回键跳过”；`/system/bin/bootanimation` 中的字符串显示其读取 `/data/local/bootvideo/ts.ini`（`read ts.ini duration = %d` / `checkUserBootVideo is not exist`）并调用 bootplayer 播放 `/data/local/bootvideo` 下的开机视频，即“开机广告”。
+- 设备上确实存在 `/data/local/bootvideo/`：`bootvideo.ts`（6.68 MB，H.264 + AAC，15 秒）、`bootvideo.zip`（6.42 MB）、`ts.ini`（`DURATION = 15`），修改时间为 2026-12-26 15:53（早于 16:32 首次备份和 16:35 去臃肿隐藏 20 个包）。拉取 `bootvideo.ts` 抽帧确认内容为湖南卫视/淘宝《你好星期六》15 秒广告，并非系统自带启动动画。
+- 之前轮询监控从 ADB 恢复（约 54 秒）才开始，此时端口桌面已接管，漏掉了 ADB 可用前的 bootanimation/bootplayer 阶段，因此前一轮未发现这个缓存广告。
+- 处置：备份 `ts.ini`、`bootvideo.zip`、`bootvideo.ts` 到本机 `work/`（`data_bootvideo*`）后，于设备执行 `rm -rf /data/local/bootvideo`。删除后 `/data/local` 仅剩 `tm/`、`tmp/`，不再存在 `bootanimation.zip`、`adbootanimation.zip`、`user_logo` 等其他自定义开机文件。
+- 回归：重启电视后，ADB 恢复时 `mCurrentFocus` 为 `com.port.tvhome.r34a0/com.gathin.tvhome.MainActivity`，`/data/local/bootvideo` 未被重建（隐藏 20 个包保持生效），系统时间随后自动同步正常。删除该目录后，bootanimation 找不到 `ts.ini` 会回退到 `/system/media/bootanimation.zip` 的 TCL/FFALCON 自带开机动画，不再播放下载的“智能桌面启动中”广告视频。
+- 仓库补充：新增 `ports/ffalcon-r34a0-api22/debloat/clear-boot-ad.ps1`（通过 `tools/tv.py` 删除 `/data/local/bootvideo` 并列出 `/data/local`）。

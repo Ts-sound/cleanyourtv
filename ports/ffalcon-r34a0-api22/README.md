@@ -92,6 +92,15 @@ Stock launcher, TCL settings, input-source manager, casting, app store, browser
 and the user's third-party app stay visible. `debloat/restore-debloat.ps1`
 reverses every entry with `pm unhide`.
 
+A SEPARATE `/data/local/bootvideo/` cache (present on the test TV before de-bloat)
+holds a downloaded 15-second boot ad (`bootvideo.ts` + `ts.ini`). TCL's
+`/system/bin/bootanimation` and `/system/bin/bootplayer` play it while showing
+“智能桌面启动中...” and “广告剩余/秒后可跳过广告”. Hiding packages does not remove
+this file, so delete it once with `debloat/clear-boot-ad.ps1` (runs
+`rm -rf /data/local/bootvideo`) to fall back to the stock TCL/FFALCON boot
+animation. On the test TV the directory was created before de-bloat and did not
+reappear after rebooting.
+
 ## Build
 
 This isolated directory preserves the independently tested source project; the
